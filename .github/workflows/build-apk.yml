@@ -1,0 +1,43 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Siapkan Android SDK dan NDK
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "build-tools;35.0.0" "platforms;android-36" "ndk;28.2.13676358"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: Siapkan Rust
+        working-directory: OrityRust
+        run: |
+          rustup target add aarch64-linux-android
+          cargo install cargo-ndk --locked
+
+      - name: Build APK
+        working-directory: OrityRust
+        env:
+          # Isi dummy: login Microsoft tidak akan jalan
+          ORITY_ENTRA_CLIENT_ID: "00000000-0000-0000-0000-000000000000"
+        run: python3 packaging/android/build_apk.py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: orityrust-apk
+          path: OrityRust/**/target/android/**/*.apk
+          if-no-files-found: error
